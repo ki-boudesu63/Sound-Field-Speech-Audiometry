@@ -3,7 +3,7 @@ import fontkit from '@pdf-lib/fontkit';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
-import type { PdfPayload } from '../shared/types.js';
+import type { PdfListBlock, PdfPayload } from '../shared/types.js';
 
 function decodeBase64Image(data: string): Uint8Array {
   const base64 = data.includes(',') ? data.split(',')[1] : data;
@@ -20,7 +20,6 @@ export async function buildPdf(payload: PdfPayload): Promise<Uint8Array> {
 
   const [pageWidth, pageHeight] = PageSizes.A4;
   const page1 = pdfDoc.addPage([pageWidth, pageHeight]);
-  const page2 = pdfDoc.addPage([pageWidth, pageHeight]);
 
   const margin = 40;
   const headerY = pageHeight - margin;
@@ -64,81 +63,108 @@ export async function buildPdf(payload: PdfPayload): Promise<Uint8Array> {
     font
   });
 
-  const colGap = 16;
-  const colWidth = (pageWidth - margin * 2 - colGap) / 2;
-  const topY = pageHeight - margin;
-  let currentX = margin;
-  let currentY = topY;
+  const cellWidth = (pageWidth - margin * 2) / 20;
+  const headerSize = 10;
+  const wordSize = 9;
+  const rowHeight = 18;
+  const blockGap = 10;
 
-  const headingSize = 10;
-  const bodySize = 9;
-  const lineHeight = 12;
+  const drawCenteredText = (
+    page: typeof page1,
+    text: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    size: number
+  ) => {
+    if (!text) return;
+    const textWidth = font.widthOfTextAtSize(text, size);
+    const textX = x + Math.max(0, (width - textWidth) / 2);
+    const textY = y + (height - size) / 2 + 3;
+    page.drawText(text, { x: textX, y: textY, size, font });
+  };
 
-  for (const block of payload.tests) {
-    const rows = block.responses.length;
-    const blockHeight =
-      lineHeight * 2 +
-      lineHeight +
-      rows * lineHeight +
-      lineHeight;
+  const statusLabel = (status: PdfListBlock['status']) => {
+    if (status === 'complete') return '完了';
+    if (status === 'incomplete') return '不完全';
+    return '未使用';
+  };
 
-    if (currentY - blockHeight < margin) {
-      if (currentX === margin) {
-        currentX = margin + colWidth + colGap;
-        currentY = topY;
-      } else {
-        break;
-      }
-    }
+  for (const setBlock of payload.sets) {
+    const page = pdfDoc.addPage([pageWidth, pageHeight]);
+    let currentY = pageHeight - margin;
 
-    page2.drawText(
-      `Set ${block.set_no} / 表${block.list_no}  dB:${block.db_level ?? '-'}  ${
-        block.aided === 1 ? '装用' : block.aided === 0 ? '非装用' : '未設定'
-      }  正答率:${block.percent}% (${block.correct_count}/20)`,
-      {
-        x: currentX,
-        y: currentY,
-        size: headingSize,
-        font
-      }
-    );
-
-    currentY -= lineHeight;
-    page2.drawText('No.', { x: currentX, y: currentY, size: bodySize, font });
-    page2.drawText('正答語', { x: currentX + 30, y: currentY, size: bodySize, font });
-    page2.drawText('入力', { x: currentX + colWidth - 30, y: currentY, size: bodySize, font });
-    currentY -= lineHeight;
-
-    for (const response of block.responses) {
-      page2.drawText(String(response.item_index), {
-        x: currentX,
-        y: currentY,
-        size: bodySize,
-        font
-      });
-      page2.drawText(response.correct_word, {
-        x: currentX + 30,
-        y: currentY,
-        size: bodySize,
-        font
-      });
-      page2.drawText(response.is_correct === 1 ? '○' : '×', {
-        x: currentX + colWidth - 30,
-        y: currentY,
-        size: bodySize,
-        font
-      });
-      currentY -= lineHeight;
-    }
-
-    page2.drawLine({
-      start: { x: currentX, y: currentY + lineHeight / 2 },
-      end: { x: currentX + colWidth, y: currentY + lineHeight / 2 },
-      thickness: 0.5,
-      color: rgb(0.8, 0.8, 0.8)
+    page.drawText(`Set ${setBlock.set_no}`, {
+      x: margin,
+      y: currentY,
+      size: 14,
+      font
     });
+    currentY -= 20;
 
-    currentY -= lineHeight;
+    for (const list of setBlock.lists) {
+      const headerText = `表${list.list_no}  dB:${list.db_level ?? '-'}  ${
+        list.aided === 1 ? '装用' : list.aided === 0 ? '非装用' : '未設定'
+      }  ${statusLabel(list.status)}  正答率:${list.percent}% (${list.correct_count}/20)`;
+
+      page.drawText(headerText, {
+        x: margin,
+        y: currentY,
+        size: headerSize,
+        font
+      });
+      currentY -= 6;
+
+      const wordsY = currentY - rowHeight;
+      const answersY = wordsY - rowHeight;
+
+      for (let i = 0; i < 20; i += 1) {
+        const x = margin + i * cellWidth;
+        page.drawRectangle({
+          x,
+          y: wordsY,
+          width: cellWidth,
+          height: rowHeight,
+          borderColor: rgb(0.7, 0.7, 0.7),
+          borderWidth: 0.5
+        });
+        page.drawRectangle({
+          x,
+          y: answersY,
+          width: cellWidth,
+          height: rowHeight,
+          borderColor: rgb(0.7, 0.7, 0.7),
+          borderWidth: 0.5
+        });
+
+        const response = list.responses.find((resp) => resp.item_index === i + 1);
+        const word = response?.correct_word ?? '';
+        drawCenteredText(page, word, x, wordsY, cellWidth, rowHeight, wordSize);
+        if (response?.is_correct === 1) {
+          const centerX = x + cellWidth / 2;
+          const centerY = answersY + rowHeight / 2;
+          const radius = Math.min(cellWidth, rowHeight) * 0.3;
+          page.drawCircle({
+            x: centerX,
+            y: centerY,
+            size: radius,
+            borderColor: rgb(0, 0, 0),
+            borderWidth: 1
+          });
+        } else if (response?.is_correct === 0) {
+          const padding = Math.min(cellWidth, rowHeight) * 0.2;
+          const x1 = x + padding;
+          const x2 = x + cellWidth - padding;
+          const y1 = answersY + padding;
+          const y2 = answersY + rowHeight - padding;
+          page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 1 });
+          page.drawLine({ start: { x: x1, y: y2 }, end: { x: x2, y: y1 }, thickness: 1 });
+        }
+      }
+
+      currentY = answersY - blockGap;
+    }
   }
 
   return pdfDoc.save();

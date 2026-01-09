@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from 'chart.js/auto';
-import type { PatientRow, PdfPayload, PdfTestBlock, SessionRow, TestWithResponses } from '../../shared/types';
+import type { PatientRow, PdfPayload, PdfListBlock, PdfSetBlock, SessionRow, TestWithResponses } from '../../shared/types';
 import { getCorrectCount, getPercent, getTestStatus } from '../../shared/status';
 import type { FocusTarget } from '../App';
 
@@ -136,8 +136,8 @@ export default function SummaryPage({
   const handlePdf = async () => {
     const target = findFirstIncomplete();
     if (target) {
-      const ignore = window.confirm('不完全な表があります。PDFから除外して続行しますか？');
-      if (!ignore) {
+      const proceed = window.confirm('不完全な表があります。そのままPDFに含めますか？');
+      if (!proceed) {
         onRequestFix(target);
         return;
       }
@@ -145,30 +145,40 @@ export default function SummaryPage({
 
     if (!chartRef.current) return;
 
+    const setMap = new Map<number, PdfSetBlock>();
+    summaryRows.forEach((row) => {
+      const listBlock: PdfListBlock = {
+        set_no: row.entry.test.set_no,
+        list_no: row.entry.test.list_no,
+        db_level: row.entry.test.db_level,
+        aided: row.entry.test.aided,
+        status: row.status,
+        correct_count: row.correctCount,
+        percent: row.percent,
+        responses: row.entry.responses.map((resp) => ({
+          item_index: resp.item_index,
+          correct_word: resp.correct_word,
+          is_correct: resp.is_correct
+        }))
+      };
+      const existing = setMap.get(row.entry.test.set_no);
+      if (existing) {
+        existing.lists.push(listBlock);
+      } else {
+        setMap.set(row.entry.test.set_no, { set_no: row.entry.test.set_no, lists: [listBlock] });
+      }
+    });
+
+    const sets = Array.from(setMap.values()).map((setBlock) => ({
+      ...setBlock,
+      lists: [...setBlock.lists].sort((a, b) => a.list_no - b.list_no)
+    }));
+
     const payload: PdfPayload = {
       patient,
       session,
       chartImageBase64: chartRef.current.toBase64Image(),
-      tests: summaryRows
-        .filter((row) => row.status === 'complete')
-        .map((row) => {
-          const responses = row.entry.responses
-            .filter((resp) => resp.is_correct !== null)
-            .map((resp) => ({
-              item_index: resp.item_index,
-              correct_word: resp.correct_word,
-              is_correct: resp.is_correct as 0 | 1
-            }));
-          return {
-            set_no: row.entry.test.set_no,
-            list_no: row.entry.test.list_no,
-            db_level: row.entry.test.db_level,
-            aided: row.entry.test.aided,
-            correct_count: row.correctCount,
-            percent: row.percent,
-            responses
-          } as PdfTestBlock;
-        })
+      sets
     };
 
     await window.api.pdf.generate(payload);

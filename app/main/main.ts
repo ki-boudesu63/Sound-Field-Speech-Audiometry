@@ -89,7 +89,7 @@ ipcMain.handle('summary:getBySession', (_event, sessionId: number) => getSession
 ipcMain.handle('pdf:generate', async (_event, payload: PdfPayload) => {
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'PDFを保存',
-    defaultPath: `speech-test-${payload.patient.patient_id}-${payload.session.test_date}.pdf`,
+    defaultPath: `${payload.patient.patient_id}-${payload.session.test_date}.pdf`,
     filters: [{ name: 'PDF', extensions: ['pdf'] }]
   });
 

@@ -145,6 +145,27 @@ export default function WorkspacePage({
       if (nextList < 1 || nextList > 8 || nextIndex < 1 || nextIndex > 20) return;
       setActiveCell({ set_no: activeSet, list_no: nextList, item_index: nextIndex });
     };
+    const moveToNextListFirst = () => {
+      if (list_no >= 8) return;
+      const currentEntry = tests.find((test) => test.test.list_no === list_no);
+      const nextEntry = tests.find((test) => test.test.list_no === list_no + 1);
+      if (currentEntry && nextEntry) {
+        const nextDb =
+          currentEntry.test.db_level === null ? null : currentEntry.test.db_level + 5;
+        const nextAided = currentEntry.test.aided;
+        setTests((prev) =>
+          prev.map((entry) =>
+            entry.test.id === nextEntry.test.id
+              ? { ...entry, test: { ...entry.test, db_level: nextDb, aided: nextAided } }
+              : entry
+          )
+        );
+        scheduleSave(`test-${nextEntry.test.id}`, () => {
+          window.api.tests.update(nextEntry.test.id, nextDb, nextAided);
+        });
+      }
+      move(list_no + 1, 1);
+    };
 
     if (event.key === '1' || event.key === '2' || event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault();
@@ -164,7 +185,11 @@ export default function WorkspacePage({
       case 'ArrowRight':
       case 'Enter':
         event.preventDefault();
-        move(list_no, Math.min(20, item_index + 1));
+        if (item_index === 20) {
+          moveToNextListFirst();
+        } else {
+          move(list_no, Math.min(20, item_index + 1));
+        }
         break;
       case 'ArrowLeft':
         event.preventDefault();
@@ -201,6 +226,7 @@ export default function WorkspacePage({
       <div className="workspace-header">
         <div>
           <strong>{patient.patient_id}</strong> / {session.test_date}
+          <div className="muted">入力: 1=○ / 2=× / Backspace=未入力</div>
         </div>
         <div className="tabs">
           {sets.map((setNo) => (
