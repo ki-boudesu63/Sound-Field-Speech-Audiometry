@@ -37,41 +37,48 @@ export default function PatientsPage({
   return (
     <section className="panel">
       <h2>患者一覧</h2>
-      <div className="form-row">
-        <input
-          type="text"
-          placeholder="検索 (患者ID/氏名)"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-      <div className="list">
-        {patients.map((patient) => (
-          <button
-            key={patient.id}
-            className="list-item"
-            onClick={() => onSelect(patient)}
-          >
-            <div>{patient.patient_id}</div>
-            <div className="muted">{patient.name ?? '-'}</div>
-          </button>
-        ))}
-      </div>
-      <h3>新規患者</h3>
-      <div className="form-row">
-        <input
-          type="text"
-          placeholder="患者ID"
-          value={patientId}
-          onChange={(event) => setPatientId(event.target.value)}
-        />
-        <input
-          type="text"
-          placeholder="氏名 (任意)"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button onClick={handleCreate}>作成</button>
+      <div className="patient-grid">
+        <div className="panel-card">
+          <h3>新規患者</h3>
+          <div className="form-row">
+            <input
+              type="text"
+              placeholder="患者ID"
+              value={patientId}
+              onChange={(event) => setPatientId(event.target.value)}
+            />
+            <input
+              type="text"
+              placeholder="氏名 (任意)"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <button onClick={handleCreate}>作成</button>
+          </div>
+        </div>
+        <div className="panel-card">
+          <h3>患者一覧・検索</h3>
+          <div className="form-row">
+            <input
+              type="text"
+              placeholder="検索 (患者ID/氏名)"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <div className="list">
+            {patients.map((patient) => (
+              <button
+                key={patient.id}
+                className="list-item"
+                onClick={() => onSelect(patient)}
+              >
+                <div>{patient.patient_id}</div>
+                <div className="muted">{patient.name ?? '-'}</div>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

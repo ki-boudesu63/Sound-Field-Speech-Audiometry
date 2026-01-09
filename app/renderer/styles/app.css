@@ -56,10 +56,25 @@ body {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
+.patient-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.panel-card {
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  padding: 16px;
+  background: #fff;
+}
+
 .form-row {
   display: flex;
   gap: 12px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 
 input, select {
@@ -70,6 +85,14 @@ input, select {
 
 button {
   cursor: pointer;
+}
+
+.form-row button {
+  white-space: nowrap;
+}
+
+.panel-card .form-row button {
+  flex: 0 0 auto;
 }
 
 .list {
