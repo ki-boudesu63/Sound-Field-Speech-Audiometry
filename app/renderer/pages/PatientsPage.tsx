@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { PatientRow } from '../../shared/types';
 
 export default function PatientsPage({
@@ -12,6 +12,10 @@ export default function PatientsPage({
   const [name, setName] = useState('');
 
   const load = async (q: string) => {
+    if (!window?.api?.patients) {
+      console.warn('API (patients) is not yet available');
+      return;
+    }
     const result = await window.api.patients.search(q);
     setPatients(result);
   };
@@ -22,6 +26,10 @@ export default function PatientsPage({
 
   const handleCreate = async () => {
     if (!patientId.trim()) return;
+    if (!window?.api?.patients) {
+      window.alert('システムがまだ準備できていません。しばらくお待ちください。');
+      return;
+    }
     try {
       const created = await window.api.patients.create(patientId.trim(), name.trim() || null);
       setPatientId('');

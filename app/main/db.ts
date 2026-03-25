@@ -1,4 +1,4 @@
-﻿import Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
@@ -110,6 +110,10 @@ export function getLists(): List67S {
 }
 
 export function createPatient(patientId: string, name: string | null): PatientRow {
+  const existing = getDb().prepare('SELECT * FROM patients WHERE patient_id = ?').get(patientId);
+  if (existing) {
+    throw new Error(`患者ID「${patientId}」は既に登録されています。`);
+  }
   const stmt = getDb().prepare(
     'INSERT INTO patients (patient_id, name) VALUES (@patient_id, @name)'
   );
